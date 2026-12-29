@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Full Glow</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Place the lamps so no part of the room stays dark.">
+<meta name="theme-color" content="#d9805f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Full Glow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="play">
+  <header>
+    <button id="openLevels" class="quiet">Levels</button>
+    <h1 id="name">Full Glow</h1>
+    <span id="clock" aria-label="Time">0:00</span>
+  </header>
+  <canvas id="room" aria-label="Room. Drag lamps from below into the room until every part is lit."></canvas>
+  <p id="note" aria-live="polite"></p>
+  <footer id="tools">
+    <button id="hint" class="quiet">Hint</button>
+    <button id="reset" class="quiet">Clear lamps</button>
+  </footer>
+  <footer id="won" hidden>
+    <button id="again" class="quiet">Play again</button>
+    <button id="next" class="solid">Next room</button>
+  </footer>
+</main>
+<section id="levels" hidden>
+  <header>
+    <h1>Full Glow</h1>
+    <button id="closeLevels" class="quiet">Close</button>
+  </header>
+  <button id="daily" class="solid"></button>
+  <div id="grid"></div>
+</section>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>

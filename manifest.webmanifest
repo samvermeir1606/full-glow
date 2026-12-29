@@ -1,0 +1,10 @@
+{
+  "name": "Full Glow",
+  "short_name": "Full Glow",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#d9805f",
+  "theme_color": "#d9805f",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}
