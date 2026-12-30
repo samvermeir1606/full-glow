@@ -31,3 +31,4 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 #grid button { padding: 0; min-height: 58px; background: var(--ink); color: #e9b9a4; line-height: 1.15; font-variant-numeric: tabular-nums; }
 #grid button.done { background: var(--glow); color: var(--ink); }
 #grid small { display: block; font-size: 12px; }
+#grid h2 { grid-column: 1 / -1; font-size: 17px; font-weight: 600; margin-top: 14px; }

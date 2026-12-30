@@ -2,7 +2,11 @@
 
 A light puzzle for your phone. Drag the lamps into the room so that no part of the floor stays dark. Blocks cast shadows, and lamps can sit on walls and corners.
 
-60 rooms, plus a different one each day. No ads, no accounts, no tracking: progress is stored in your browser.
+- **Sleeping cats** must stay in the dark. The striped rug around them needs no light.
+- **Colored circles** need light from a lamp of the same color, or of both colors if the ring has two.
+- **Mirrors** bounce light once.
+
+50 rooms in five chapters, plus a different one each day. No ads, no accounts, no tracking: progress is stored in your browser.
 
 ## Run it locally
 
@@ -14,6 +18,11 @@ Then open http://localhost:8000. There is no build step.
 
 - `js/geometry.js`: line of sight, darkness check, snapping
 - `js/game.js`: drawing, dragging, timer, progress
-- `js/levels.js`: generated rooms (`lamps`, `shapes`, one `solution`)
-- `tools/generate.mjs`: makes new rooms and keeps only those a solver can finish (replaces the existing set)
-- `tools/check.mjs`: re-checks every stored solution
+- `js/levels.js`: the rooms (format described at the top of `geometry.js`)
+- `tools/layouts.mjs`: ten families of room layouts, and the look-alike test
+- `tools/solver.mjs`: finds solutions and simulates a player to measure difficulty
+- `tools/generate.mjs`: gathers candidate rooms, e.g. `SEED=1 node tools/generate.mjs` (50 seconds per seed; use at least 4 seeds)
+- `tools/pick.mjs`: picks varied rooms along a difficulty curve and writes `js/levels.js`
+- `tools/check.mjs`: re-checks every stored room
+
+When you change files in `js/` or `style.css`, raise the `?v=` numbers in `index.html` and `js/game.js` so phones load the new version.
