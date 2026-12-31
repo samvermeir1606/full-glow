@@ -6,16 +6,16 @@ export function thumb(level, solved, px) {
   if (solved) {
     const l = g.createRadialGradient(300, 250, 0, 500, 500, 800);
     l.addColorStop(0, '#ffdf94'); l.addColorStop(1, '#fbe9cf'); g.fillStyle = l;
-  } else g.fillStyle = '#2b1322';
+  } else g.fillStyle = '#0f1833';
   g.fillRect(0, 0, 1000, 1000);
-  g.fillStyle = solved ? 'rgba(140,98,108,.5)' : '#5f434f';
+  g.fillStyle = solved ? 'rgba(140,98,108,.5)' : '#57506e';
   for (const r of level.rugs) g.fillRect(...r);
   g.lineWidth = 26;
   for (const [x, y, r, wants] of level.patches) wants.forEach((w, i) => {
     g.beginPath(); g.arc(x, y, r - 10, (i * 2 * Math.PI) / wants.length, ((i + 1) * 2 * Math.PI) / wants.length);
-    g.strokeStyle = w === 1 ? '#25b5a2' : '#9477f7'; g.stroke();
+    g.strokeStyle = w === 1 ? '#25b5a2' : '#ee6fb8'; g.stroke();
   });
-  g.fillStyle = '#cf9d88';
+  g.fillStyle = '#416fc2';
   for (const s of level.shapes) {
     g.beginPath();
     for (let i = 0; i < s.length; i += 2) g.lineTo(s[i], s[i + 1]);

@@ -2,7 +2,7 @@
 // The room is a ROOM x ROOM square. A shape is a flat list [x0,y0,x1,y1,...].
 //
 // Level format:
-//   lamps    colour of each lamp: 0 plain, 1 teal, 2 violet
+//   lamps    colour of each lamp: 0 plain, 1 teal, 2 pink
 //   shapes   blocks that stop light
 //   mirrors  [x1,y1,x2,y2] on the face of a block or wall; light bounces once
 //   rugs     [x,y,w,h] floor that needs no light
@@ -96,7 +96,7 @@ export function litMask(x, y, pts, edges, mirrors = []) {
 const inRug = (x, y, [rx, ry, w, h]) => x > rx && x < rx + w && y > ry && y < ry + h;
 const inDisc = (x, y, [cx, cy, r]) => Math.hypot(x - cx, y - cy) < r;
 
-// What each sample point asks for: 0 nothing, 1 any light, 2 teal, 4 violet, 6 both, 8 darkness
+// What each sample point asks for: 0 nothing, 1 any light, 2 teal, 4 pink, 6 both, 8 darkness
 export function needsOf(level, pts) {
   const out = new Uint8Array(pts.length / 2);
   for (let i = 0; i < out.length; i++) {

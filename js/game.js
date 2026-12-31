@@ -1,16 +1,16 @@
-import * as G from './geometry.js?v=4';
-import { LEVELS, DAILIES, CHAPTERS } from './levels.js?v=4';
-import { play, wake, buzz, setMuted } from './sound.js?v=4';
-import { thumb } from './thumbs.js?v=4';
+import * as G from './geometry.js?v=5';
+import { LEVELS, DAILIES, CHAPTERS } from './levels.js?v=5';
+import { play, wake, buzz, setMuted } from './sound.js?v=5';
+import { thumb } from './thumbs.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('room'), ctx = canvas.getContext('2d');
-const FLOOR = '#2b1322';
-// lamp colours: plain, teal, violet. near/far tint the floor, solid fills patches.
+const FLOOR = '#0f1833';
+// lamp colours: plain, teal, pink. near/far tint the floor, solid fills patches.
 const HUES = [
   { near: '255,206,104', far: '255,234,200', bulb: '#ffe0a0', edge: '#c4622f' },
   { near: '88,214,196', far: '206,240,226', bulb: '#4fd6c2', edge: '#0b6b60', solid: '31,184,165', name: 'teal' },
-  { near: '176,146,255', far: '226,214,250', bulb: '#a88bff', edge: '#4c2fb0', solid: '124,88,240', name: 'violet' },
+  { near: '252,150,210', far: '250,218,236', bulb: '#f78fcf', edge: '#a32a74', solid: '226,76,160', name: 'pink' },
 ];
 const TRAY = 84;          // height of the lamp tray under the room, in px
 const FINGER = 46;        // on touch, the lamp floats this far above the finger
@@ -160,7 +160,7 @@ function path(list) { // [[x,y],...] in room units
   list.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](toPx(x), toPx(y)));
   ctx.closePath();
 }
-function mark(colour, x, y, r) { // teal is a triangle, violet a square, so colour is never the only cue
+function mark(colour, x, y, r) { // teal is a triangle, pink a square, so colour is never the only cue
   ctx.beginPath();
   if (colour === 1) { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r * .8); ctx.lineTo(x - r, y + r * .8); ctx.closePath(); }
   else ctx.rect(x - r * .8, y - r * .8, r * 1.6, r * 1.6);
@@ -174,7 +174,7 @@ function bulb(x, y, colour, lit, held) { // a glass globe in a brass ring
     ball(x, y, R, g);
   }
   ctx.save();
-  ctx.shadowColor = 'rgba(30,8,22,.5)'; ctx.shadowBlur = 7 * dpr; ctx.shadowOffsetY = 3 * dpr;
+  ctx.shadowColor = 'rgba(5,10,32,.5)'; ctx.shadowBlur = 7 * dpr; ctx.shadowOffsetY = 3 * dpr;
   const brass = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
   brass.addColorStop(0, '#fff0c4'); brass.addColorStop(.45, '#c8923f'); brass.addColorStop(1, '#6e4218');
   ball(x, y, r + 2.6, brass);
@@ -208,7 +208,7 @@ function drawCat([x, y, r], awake) {
   ctx.save();
   ctx.translate(toPx(x), toPx(y)); ctx.scale(s, s);
   ctx.beginPath(); ctx.arc(0, 0, 20, 0, 7);
-  ctx.fillStyle = awake ? '#ff5a3c' : 'rgba(24,10,28,.8)'; ctx.fill();
+  ctx.fillStyle = awake ? '#ff5a3c' : 'rgba(8,12,34,.85)'; ctx.fill();
   ctx.fillStyle = '#b9b4c6';
   ctx.beginPath(); ctx.ellipse(1, 3, 14, 10.5, 0, 0, 7); ctx.fill();       // body
   ctx.beginPath(); ctx.arc(-6, 0, 7.5, 0, 7); ctx.fill();                   // head
@@ -226,7 +226,7 @@ function drawPatch(p) {
   const [x, y, r, wants] = p, k = size / G.ROOM;
   ctx.save();
   disc(p); ctx.clip();
-  ctx.fillStyle = '#3a2440'; ctx.fillRect(toPx(x - r), toPx(y - r), 2 * r * k, 2 * r * k);
+  ctx.fillStyle = '#22305e'; ctx.fillRect(toPx(x - r), toPx(y - r), 2 * r * k, 2 * r * k);
   if (wants.length > 1) ctx.globalCompositeOperation = 'lighter';
   for (const l of lamps) if (l.placed && wants.includes(l.colour)) lightFrom(l, `rgb(${HUES[l.colour].solid})`);
   ctx.globalCompositeOperation = 'source-over';
@@ -268,7 +268,7 @@ function prepare() {
   for (let i = 0; i < 11; i++) for (let y = ((i * 0.37) % 0.5) * size; y < size; y += size * 0.5) { g.moveTo(pad + i * board, pad + y); g.lineTo(pad + (i + 1) * board, pad + y); }
   g.stroke();
   for (const [blur, drop, dark] of [[16, 7, .42], [4, 2, .4]]) {
-    g.shadowColor = `rgba(30,8,22,${dark})`; g.shadowBlur = blur * dpr; g.shadowOffsetY = drop * dpr;
+    g.shadowColor = `rgba(5,10,32,${dark})`; g.shadowBlur = blur * dpr; g.shadowOffsetY = drop * dpr;
     g.fillStyle = '#000';
     g.beginPath(); g.rect(pad - 60, pad - 60, size + 120, size + 120); g.rect(pad, pad, size, size); g.fill('evenodd');
     for (const s of level.shapes) { trace(g, s); g.fill(); }
@@ -280,7 +280,7 @@ function prepare() {
   [edging, g] = fresh();
   const bevel = (ax, ay, bx, by, nx, ny) => { // edges facing up-left catch light, the others fall away
     const f = (-nx * .5 - ny * .87);
-    g.strokeStyle = f > 0 ? `rgba(255,222,190,${.75 * f})` : `rgba(90,26,30,${-.5 * f})`;
+    g.strokeStyle = f > 0 ? `rgba(196,220,255,${.75 * f})` : `rgba(10,26,80,${-.5 * f})`;
     g.beginPath(); g.moveTo(toPx(ax), toPx(ay)); g.lineTo(toPx(bx), toPx(by)); g.stroke();
   };
   g.lineWidth = 3;
@@ -301,7 +301,7 @@ function shelf() {
   const w = level.lamps.length * 62 + 8, x = pad + size / 2 - w / 2, y = trayY() - 29, h = 58, r = h / 2;
   ctx.beginPath(); ctx.arc(x + r, y + r, r, Math.PI / 2, -Math.PI / 2); ctx.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2); ctx.closePath();
   const g = ctx.createLinearGradient(0, y, 0, y + h);
-  g.addColorStop(0, 'rgba(43,19,34,.26)'); g.addColorStop(1, 'rgba(43,19,34,.12)');
+  g.addColorStop(0, 'rgba(10,20,56,.26)'); g.addColorStop(1, 'rgba(10,20,56,.12)');
   ctx.fillStyle = g; ctx.fill();
 }
 
@@ -338,7 +338,7 @@ function draw() {
   overlay(edging);
 
   level.patches.forEach(drawWants);
-  for (const m of mirrors) for (const [w, c] of [[7.5, 'rgba(43,19,34,.85)'], [4.5, '#a9d6ea'], [1.8, '#fff']]) {
+  for (const m of mirrors) for (const [w, c] of [[7.5, 'rgba(10,20,56,.85)'], [4.5, '#a9d6ea'], [1.8, '#fff']]) {
     ctx.beginPath(); ctx.moveTo(toPx(m.ax), toPx(m.ay)); ctx.lineTo(toPx(m.bx), toPx(m.by));
     ctx.lineCap = 'butt'; ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke();
   }
@@ -350,7 +350,7 @@ function draw() {
   lamps.forEach((l, i) => {
     if (l.placed) return;
     const x = trayX(i), y = trayY();
-    ball(x, y, 19, 'rgba(43,19,34,.2)');
+    ball(x, y, 19, 'rgba(10,20,56,.2)');
     if (drag?.lamp === l && drag.moved) return;
     if (!l.fly) return bulb(x, y, l.colour, false);
     const t = Math.min(1, (performance.now() - l.fly.t) / FLIGHT), e = 1 - (1 - t) ** 3;
