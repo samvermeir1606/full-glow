@@ -69,6 +69,8 @@ export function readyMirrors(mirrors, shapes) {
 }
 const front = (m, x, y) => (x - m.ax) * m.nx + (y - m.ay) * m.ny;
 
+const NEAR = 1e-4;
+
 export function seesVia(lx, ly, px, py, m, e) {
   const dl = front(m, lx, ly), dp = front(m, px, py);
   if (dl <= 0.01 || dp <= 0.01) return false;
@@ -76,8 +78,9 @@ export function seesVia(lx, ly, px, py, m, e) {
   const qx = ix + (px - ix) * t, qy = iy + (py - iy) * t;
   const u = ((qx - m.ax) * (m.bx - m.ax) + (qy - m.ay) * (m.by - m.ay)) / (m.len * m.len);
   if (u <= 0 || u >= 1) return false;
-  const sx = qx + m.nx * 0.5, sy = qy + m.ny * 0.5;
-  return canSee(lx, ly, sx, sy, e) && canSee(sx, sy, px, py, e);
+  // both legs stop just short of the mirror, along their own line, so its own face never blocks them
+  return canSee(lx, ly, qx + (lx - qx) * NEAR, qy + (ly - qy) * NEAR, e) &&
+    canSee(qx + (px - qx) * NEAR, qy + (py - qy) * NEAR, px, py, e);
 }
 
 // 1 for every sample point the lamp lights, directly or off one mirror
@@ -134,12 +137,32 @@ function castRay(x, y, dx, dy, all) {
   return best;
 }
 
+// Every point where a shadow can begin: ends of edges, and places where overlapping blocks cross.
+const cornerCache = new WeakMap();
+function cornersOf(edges, all) {
+  let out = cornerCache.get(edges);
+  if (out) return out;
+  out = [];
+  for (let i = 0; i < all.length; i += 4) {
+    out.push(all[i], all[i + 1]);
+    const ax = all[i], ay = all[i + 1], ux = all[i + 2] - ax, uy = all[i + 3] - ay;
+    for (let j = i + 4; j < all.length; j += 4) {
+      const vx = all[j + 2] - all[j], vy = all[j + 3] - all[j + 1], den = ux * vy - uy * vx;
+      if (Math.abs(den) < 1e-9) continue;
+      const t = ((all[j] - ax) * vy - (all[j + 1] - ay) * vx) / den, w = ((all[j] - ax) * uy - (all[j + 1] - ay) * ux) / den;
+      if (t > 0 && t < 1 && w > 0 && w < 1) out.push(ax + ux * t, ay + uy * t);
+    }
+  }
+  cornerCache.set(edges, out);
+  return out;
+}
+
 // Outlines of everything a lamp lights, for drawing: direct light first, then each reflection.
 export function lightPolygons(x, y, edges, mirrors = []) {
   const all = Float64Array.from([...edges, ...WALLS]);
-  const angles = [];
-  for (let i = 0; i < all.length; i += 4) {
-    const a = Math.atan2(all[i + 1] - y, all[i] - x);
+  const corners = cornersOf(edges, all), angles = [];
+  for (let i = 0; i < corners.length; i += 2) {
+    const a = Math.atan2(corners[i + 1] - y, corners[i] - x);
     angles.push(a - 1e-4, a + 1e-4);
   }
   angles.sort((p, q) => p - q);
@@ -154,8 +177,9 @@ export function lightPolygons(x, y, edges, mirrors = []) {
     // u: how far along the mirror a ray leaves it
     const cuts = [0, 1];
     const along = (px, py) => ((px - m.ax) * (m.bx - m.ax) + (py - m.ay) * (m.by - m.ay)) / (m.len * m.len);
-    for (let i = 0; i < all.length; i += 4) {
-      const vx = all[i], vy = all[i + 1], f = front(m, vx, vy);
+    for (let i = 0; i < corners.length; i += 2) {
+      const vx = corners[i], vy = corners[i + 1], f = front(m, vx, vy);
+      if (Math.abs(f) <= 0.01) cuts.push(along(vx, vy)); // a block meets the mirror here
       if (f <= 0.01) continue;
       const t = d / (d + f);
       cuts.push(along(ix + (vx - ix) * t, iy + (vy - iy) * t));
@@ -166,10 +190,9 @@ export function lightPolygons(x, y, edges, mirrors = []) {
     const flush = () => { if (near.length > 1) out.push([...near, ...far.reverse()]); near = []; far = []; };
     for (const u of us) {
       const qx = m.ax + (m.bx - m.ax) * u, qy = m.ay + (m.by - m.ay) * u;
-      const sx = qx + m.nx * 0.5, sy = qy + m.ny * 0.5;
-      if (!canSee(x, y, sx, sy, edges)) { flush(); continue; }
+      if (!canSee(x, y, qx + (x - qx) * NEAR, qy + (y - qy) * NEAR, edges)) { flush(); continue; }
       const len = Math.hypot(qx - ix, qy - iy), dx = (qx - ix) / len, dy = (qy - iy) / len;
-      const t = castRay(sx, sy, dx, dy, all);
+      const sx = qx + dx * 0.01, sy = qy + dy * 0.01, t = castRay(sx, sy, dx, dy, all);
       near.push([qx, qy]); far.push([sx + dx * t, sy + dy * t]);
     }
     flush();

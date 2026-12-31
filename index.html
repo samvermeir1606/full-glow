@@ -5,41 +5,50 @@
 <title>Full Glow</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Place the lamps so no part of the room stays dark.">
-<meta name="theme-color" content="#d9805f">
+<meta name="theme-color" content="#dd8967">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Full Glow">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <main id="play">
   <header>
-    <button id="openLevels" class="quiet">Levels</button>
-    <h1 id="name">Full Glow</h1>
+    <button id="openLevels" class="round" aria-label="All rooms"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg></button>
+    <div id="title"><h1 id="name">Full Glow</h1><p id="chapter"></p></div>
     <span id="clock" aria-label="Time">0:00</span>
   </header>
   <canvas id="room" aria-label="Room. Drag lamps from below into the room until every part is lit."></canvas>
-  <p id="note" aria-live="polite"></p>
-  <footer id="tools">
-    <button id="hint" class="quiet">Hint</button>
-    <button id="reset" class="quiet">Clear lamps</button>
-  </footer>
-  <footer id="won" hidden>
-    <button id="again" class="quiet">Play again</button>
-    <button id="next" class="solid">Next room</button>
-  </footer>
+  <div id="foot">
+    <div id="tools">
+      <p id="note" aria-live="polite"></p>
+      <div class="row">
+        <button id="hint" class="quiet"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>Hint</button>
+        <button id="reset" class="quiet"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4h4"/></svg>Clear lamps</button>
+      </div>
+    </div>
+    <div id="won" hidden>
+      <p id="time"></p>
+      <p id="verdict" aria-live="polite"></p>
+      <div class="row">
+        <button id="again" class="quiet">Play again</button>
+        <button id="next" class="solid">Next room</button>
+      </div>
+    </div>
+  </div>
 </main>
 <section id="levels" hidden>
   <header>
-    <h1>Full Glow</h1>
-    <button id="closeLevels" class="quiet">Close</button>
+    <button id="sound" class="round" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z"/><path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+    <div><h1>Full Glow</h1><p id="total"></p></div>
+    <button id="closeLevels" class="round" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </header>
-  <button id="daily" class="solid"></button>
+  <button id="daily"></button>
   <div id="grid"></div>
 </section>
-<script type="module" src="js/game.js?v=2"></script>
+<script type="module" src="js/game.js?v=3"></script>
 </body>
 </html>

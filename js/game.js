@@ -1,9 +1,11 @@
-import * as G from './geometry.js?v=2';
-import { LEVELS, DAILIES, CHAPTERS } from './levels.js?v=2';
+import * as G from './geometry.js?v=3';
+import { LEVELS, DAILIES, CHAPTERS } from './levels.js?v=3';
+import { play, wake, buzz, setMuted } from './sound.js?v=3';
+import { thumb } from './thumbs.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('room'), ctx = canvas.getContext('2d');
-const CLAY = '#d9805f', FLOOR = '#2b1322';
+const FLOOR = '#2b1322';
 // lamp colours: plain, teal, violet. near/far tint the floor, solid fills patches.
 const HUES = [
   { near: '255,206,104', far: '255,234,200', bulb: '#ffe0a0', edge: '#c4622f' },
@@ -18,6 +20,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---- saved progress ----
 let memory = {};
 try { memory = JSON.parse(localStorage.getItem('full-glow-2')) || {}; } catch {}
+setMuted(!!memory.muted);
 const save = () => { try { localStorage.setItem('full-glow-2', JSON.stringify(memory)); } catch {} };
 
 // ---- which puzzle ----
@@ -27,7 +30,9 @@ const dailyLevel = () => DAILIES[day % DAILIES.length];
 const clockText = (ms) => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 let id, level, edges, points, needs, catAt, mirrors, snaps, lamps, drag, won, wonAt, started, elapsed, usedHint, hintSpot;
-let size = 300, pad = 18, dpr = 1;
+const SIDE = 18;          // gap between the room and the screen edge
+let size = 300, dpr = 1;
+const pad = 46;           // canvas around the room, wide enough for a lamp's halo (style.css pulls it back)
 
 function load(next) {
   id = next;
@@ -42,16 +47,23 @@ function load(next) {
   snaps = G.snapPoints(level.shapes);
   $('name').textContent = isDaily ? 'Today' : 'Room ' + (id + 1);
   if (!isDaily) { memory.last = id; save(); }
+  const c = isDaily ? -1 : STARTS.findLastIndex((s) => s <= id);
+  $('chapter').textContent = isDaily ? new Date().toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric' }) : CHAPTERS[c].name;
   $('levels').hidden = true;
+  lamps = null;
+  prepare();
   restart();
+  canvas.classList.remove('enter'); void canvas.offsetWidth; canvas.classList.add('enter');
 }
 
 function restart() {
-  lamps = level.lamps.map((colour) => ({ colour, x: 0, y: 0, placed: false }));
+  if (lamps) sendHome();
+  else lamps = level.lamps.map((colour) => ({ colour, x: 0, y: 0, placed: false, power: 0 }));
   drag = null; won = false; started = 0; elapsed = 0; usedHint = false; hintSpot = null; missed = null;
+  document.body.classList.remove('lit');
   $('won').hidden = true; $('tools').hidden = false; $('clock').textContent = '0:00';
   say(intro());
-  draw();
+  redraw();
 }
 // What to know before starting: the first room of each chapter explains its twist.
 const STARTS = CHAPTERS.map((_, i) => CHAPTERS.slice(0, i).reduce((a, c) => a + c.size, 0));
@@ -86,9 +98,19 @@ function putLamp(lamp, x, y) {
   spot ||= G.nearestFree(x, y, level.shapes);
   if (!spot) return;
   if (lamp.placed && lamp.x === spot[0] && lamp.y === spot[1]) return;
+  if (near < SNAP && lamp.snap !== spot) { play.click(); buzz(6); }
+  lamp.snap = near < SNAP ? spot : null;
   [lamp.x, lamp.y] = spot;
+  if (!lamp.placed) { lamp.power = calm ? 1 : 0.15; play.light(lamps.indexOf(lamp)); }
   lamp.placed = true;
   shine(lamp);
+}
+// lamps glide back to the shelf
+function sendHome() {
+  lamps.forEach((l) => {
+    if (l.placed && !calm) l.fly = { x: toPx(l.x), y: toPx(l.y), t: performance.now() };
+    l.placed = false; l.snap = null;
+  });
 }
 const judge = () => {
   const on = lamps.filter((l) => l.placed);
@@ -99,6 +121,7 @@ function settle() {
   const j = judge();
   missed = null;
   if (j.solved && lamps.every((l) => l.placed)) return win();
+  if (j.woken) { play.cat(); buzz([20, 40, 20]); }
   if (j.woken) return say('The cat is awake. Move that light away.');
   if (!lamps.every((l) => l.placed)) return say('');
   if (!j.dark && j.tint) return say('The floor is lit, but a circle is missing its color.');
@@ -112,13 +135,16 @@ function win() {
   if (!usedHint && (!best || best === true || elapsed < best)) memory[key()] = elapsed;
   else if (!best) memory[key()] = true; // solved with a hint: counts, but sets no time
   save();
-  $('clock').textContent = clockText(elapsed);
-  say(usedHint ? 'Fully lit, with a hint.'
-    : best > 0 && best !== true && elapsed >= best ? `Fully lit in ${clockText(elapsed)}. Your best is ${clockText(best)}.`
-    : `Fully lit in ${clockText(elapsed)}.`);
+  $('clock').textContent = '';
+  $('time').textContent = clockText(elapsed);
+  $('verdict').textContent = usedHint ? 'Fully lit, with a hint'
+    : best > 0 && best !== true ? (elapsed < best ? `New best, was ${clockText(best)}` : `Fully lit. Your best is ${clockText(best)}`)
+    : 'Fully lit';
+  play.win(); buzz([12, 60, 25]);
+  document.body.classList.add('lit');
   $('tools').hidden = true; $('won').hidden = false;
   $('next').textContent = id === 'daily' ? 'More rooms' : id + 1 < LEVELS.length ? 'Next room' : 'All rooms';
-  animate();
+  redraw();
 }
 setInterval(() => { if (started && !won) $('clock').textContent = clockText(Date.now() - started); }, 250);
 
@@ -137,17 +163,26 @@ function mark(colour, x, y, r) { // teal is a triangle, violet a square, so colo
   if (colour === 1) { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r * .8); ctx.lineTo(x - r, y + r * .8); ctx.closePath(); }
   else ctx.rect(x - r * .8, y - r * .8, r * 1.6, r * 1.6);
 }
-function bulb(x, y, colour, lit, held) {
-  const h = HUES[colour];
+function ball(x, y, r, fill) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = fill; ctx.fill(); }
+function bulb(x, y, colour, lit, held) { // a glass globe in a brass ring
+  const h = HUES[colour], r = (lit ? 9 : 13) + (held ? 2 : 0);
   if (lit) {
-    const r = held ? 30 : 20, g = ctx.createRadialGradient(x, y, 2, x, y, r);
-    g.addColorStop(0, `rgba(${h.near},.95)`); g.addColorStop(1, `rgba(${h.near},0)`);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    const R = held ? 44 : 34, g = ctx.createRadialGradient(x, y, 2, x, y, R);
+    g.addColorStop(0, `rgba(${h.near},.95)`); g.addColorStop(.4, `rgba(${h.near},.35)`); g.addColorStop(1, `rgba(${h.near},0)`);
+    ball(x, y, R, g);
   }
-  ctx.beginPath(); ctx.arc(x, y, lit ? 8 : 13, 0, 7);
-  ctx.fillStyle = lit && !colour ? '#fffaf0' : h.bulb; ctx.fill();
-  ctx.lineWidth = 2.5; ctx.strokeStyle = lit ? h.edge : FLOOR; ctx.stroke();
-  if (colour) { mark(colour, x, y, lit ? 4 : 6); ctx.fillStyle = FLOOR; ctx.fill(); }
+  ctx.save();
+  ctx.shadowColor = 'rgba(30,8,22,.5)'; ctx.shadowBlur = 7 * dpr; ctx.shadowOffsetY = 3 * dpr;
+  const brass = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+  brass.addColorStop(0, '#fff0c4'); brass.addColorStop(.45, '#c8923f'); brass.addColorStop(1, '#6e4218');
+  ball(x, y, r + 2.6, brass);
+  ctx.restore();
+  const glass = ctx.createRadialGradient(x - r * .3, y - r * .4, r * .1, x, y, r);
+  if (lit) { glass.addColorStop(0, '#fff'); glass.addColorStop(.55, colour ? h.bulb : '#fff6dc'); glass.addColorStop(1, colour ? h.edge : '#ffcf73'); }
+  else { glass.addColorStop(0, '#fffaf0'); glass.addColorStop(.35, h.bulb); glass.addColorStop(1, colour ? h.edge : '#c98d3c'); }
+  ball(x, y, r, glass);
+  if (!lit) { ctx.beginPath(); ctx.ellipse(x - r * .3, y - r * .5, r * .38, r * .2, -.6, 0, 7); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fill(); }
+  if (colour) { mark(colour, x, y + (lit ? 0 : 1), lit ? 4 : 5.5); ctx.fillStyle = FLOOR; ctx.fill(); }
 }
 function lightFrom(l, fill) { ctx.fillStyle = fill; for (const p of l.polys) { path(p); ctx.fill(); } }
 function disc([x, y, r]) { ctx.beginPath(); ctx.arc(toPx(x), toPx(y), (r / G.ROOM) * size, 0, 7); }
@@ -208,41 +243,97 @@ function ring([x, y], colour) {
   ctx.lineWidth = 6; ctx.strokeStyle = FLOOR; ctx.stroke();
   ctx.lineWidth = 3; ctx.strokeStyle = colour; ctx.stroke();
 }
-function blocks() {
-  ctx.fillStyle = CLAY;
-  for (const s of level.shapes) {
-    const pts = []; for (let i = 0; i < s.length; i += 2) pts.push([s[i], s[i + 1]]);
-    path(pts); ctx.fill();
+function trace(c, s) { c.beginPath(); for (let i = 0; i < s.length; i += 2) c.lineTo(toPx(s[i]), toPx(s[i + 1])); c.closePath(); }
+
+// Things that stay put while playing are painted once: the shadows walls throw, and their lit edges.
+let shade = null, edging = null;
+function prepare() {
+  const fresh = () => {
+    const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height;
+    const g = c.getContext('2d'); g.scale(dpr, dpr); return [c, g];
+  };
+  let g;
+  [shade, g] = fresh();
+  g.save();
+  g.beginPath(); g.rect(pad, pad, size, size); g.clip();
+  g.strokeStyle = 'rgba(96,40,24,.13)'; g.lineWidth = 1; // floorboards
+  const board = size / 11;
+  g.beginPath();
+  for (let i = 1; i < 11; i++) { g.moveTo(pad + i * board, pad); g.lineTo(pad + i * board, pad + size); }
+  for (let i = 0; i < 11; i++) for (let y = ((i * 0.37) % 0.5) * size; y < size; y += size * 0.5) { g.moveTo(pad + i * board, pad + y); g.lineTo(pad + (i + 1) * board, pad + y); }
+  g.stroke();
+  for (const [blur, drop, dark] of [[16, 7, .42], [4, 2, .4]]) {
+    g.shadowColor = `rgba(30,8,22,${dark})`; g.shadowBlur = blur * dpr; g.shadowOffsetY = drop * dpr;
+    g.fillStyle = '#000';
+    g.beginPath(); g.rect(pad - 60, pad - 60, size + 120, size + 120); g.rect(pad, pad, size, size); g.fill('evenodd');
+    for (const s of level.shapes) { trace(g, s); g.fill(); }
   }
+  g.restore();
+  g.globalCompositeOperation = 'destination-out';
+  for (const s of level.shapes) { trace(g, s); g.fill(); }
+
+  [edging, g] = fresh();
+  const bevel = (ax, ay, bx, by, nx, ny) => { // edges facing up-left catch light, the others fall away
+    const f = (-nx * .5 - ny * .87);
+    g.strokeStyle = f > 0 ? `rgba(255,222,190,${.75 * f})` : `rgba(90,26,30,${-.5 * f})`;
+    g.beginPath(); g.moveTo(toPx(ax), toPx(ay)); g.lineTo(toPx(bx), toPx(by)); g.stroke();
+  };
+  g.lineWidth = 3;
+  for (const s of level.shapes) {
+    g.save(); trace(g, s); g.clip();
+    for (let i = 0; i < s.length; i += 2) {
+      const j = (i + 2) % s.length, ax = s[i], ay = s[i + 1], bx = s[j], by = s[j + 1], len = Math.hypot(bx - ax, by - ay);
+      let nx = (by - ay) / len, ny = -(bx - ax) / len;
+      const mx = (ax + bx) / 2, my = (ay + by) / 2;
+      if (G.pointInShape(mx + nx * 2, my + ny * 2, s)) { nx = -nx; ny = -ny; }
+      if (G.isFree(mx + nx * 6, my + ny * 6, level.shapes)) bevel(ax, ay, bx, by, nx, ny);
+    }
+    g.restore();
+  }
+}
+const overlay = (layer) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layer, 0, 0); ctx.restore(); };
+function shelf() {
+  const w = level.lamps.length * 62 + 8, x = pad + size / 2 - w / 2, y = trayY() - 29, h = 58, r = h / 2;
+  ctx.beginPath(); ctx.arc(x + r, y + r, r, Math.PI / 2, -Math.PI / 2); ctx.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2); ctx.closePath();
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, 'rgba(43,19,34,.26)'); g.addColorStop(1, 'rgba(43,19,34,.12)');
+  ctx.fillStyle = g; ctx.fill();
 }
 
 function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, size + 2 * pad, size + 2 * pad + TRAY);
+  ctx.clearRect(0, 0, size + 2 * pad, pad + size + TRAY + SIDE);
   ctx.save();
   ctx.beginPath(); ctx.rect(pad, pad, size, size); ctx.clip();
   ctx.fillStyle = FLOOR; ctx.fillRect(pad, pad, size, size);
   for (const l of lamps) {
     if (!l.placed) continue;
+    ctx.globalAlpha = l.power;
     const h = HUES[l.colour], g = ctx.createRadialGradient(toPx(l.x), toPx(l.y), 0, toPx(l.x), toPx(l.y), size * 1.1);
     g.addColorStop(0, `rgba(${h.near},.97)`); g.addColorStop(.35, `rgba(${h.far},.93)`); g.addColorStop(1, `rgba(${h.far},.88)`);
     lightFrom(l, g);
   }
-  if (won) {
-    const t = calm ? 1 : Math.min(1, (performance.now() - wonAt) / 700);
-    ctx.fillStyle = `rgba(255,240,205,${.6 * t})`; ctx.fillRect(pad, pad, size, size);
+  ctx.globalAlpha = 1;
+  if (won) { // light rolls out from the last lamp
+    const t = calm ? 1 : Math.min(1, (performance.now() - wonAt) / WAVE), ease = 1 - (1 - t) ** 3;
+    const x = toPx(lastLamp.x), y = toPx(lastLamp.y), R = ease * size * 1.5 + 1;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+    g.addColorStop(0, 'rgba(255,240,205,.62)'); g.addColorStop(.8, 'rgba(255,240,205,.55)');
+    g.addColorStop(.94, `rgba(255,252,238,${.55 + .4 * (1 - t)})`); g.addColorStop(1, `rgba(255,240,205,${t < 1 ? 0 : .5})`);
+    ctx.fillStyle = g; ctx.fillRect(pad, pad, size, size);
   }
   level.rugs.forEach(drawRug);
   level.patches.forEach(drawPatch);
-  ctx.save();
-  ctx.shadowColor = 'rgba(30,8,22,.55)'; ctx.shadowBlur = 9 * dpr; ctx.shadowOffsetY = 3 * dpr;
-  blocks();
+  overlay(shade);
   ctx.restore();
-  ctx.restore();
-  blocks(); // again without the shadow, so blocks built onto a wall show no seam
+  // cut the blocks out of the floor, so the wall behind shows through and always matches
+  ctx.globalCompositeOperation = 'destination-out';
+  for (const s of level.shapes) { trace(ctx, s); ctx.fillStyle = '#000'; ctx.fill(); }
+  ctx.globalCompositeOperation = 'source-over';
+  overlay(edging);
 
   level.patches.forEach(drawWants);
-  for (const m of mirrors) for (const [w, c] of [[8, FLOOR], [4.5, '#d8f3ff']]) {
+  for (const m of mirrors) for (const [w, c] of [[7.5, 'rgba(43,19,34,.85)'], [4.5, '#a9d6ea'], [1.8, '#fff']]) {
     ctx.beginPath(); ctx.moveTo(toPx(m.ax), toPx(m.ay)); ctx.lineTo(toPx(m.bx), toPx(m.by));
     ctx.lineCap = 'butt'; ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke();
   }
@@ -250,33 +341,47 @@ function draw() {
   level.cats.forEach((c, i) => drawCat(c, on.some((l) => l.mask.some((v, k) => v && needs[k] === 8 && catAt[k] === i))));
   if (missed && !drag) ring(missed, '#ff5a3c');
   if (hintSpot) ring(hintSpot, HUES[hintSpot[2]].bulb);
+  if (!won) shelf();
   lamps.forEach((l, i) => {
-    if (l.placed) return bulb(toPx(l.x), toPx(l.y), l.colour, true, drag?.lamp === l);
-    ctx.beginPath(); ctx.arc(trayX(i), trayY(), 21, 0, 7); ctx.fillStyle = 'rgba(43,19,34,.14)'; ctx.fill();
-    if (drag?.lamp === l && drag.moved) bulb(drag.x, drag.y, l.colour, false);
-    else bulb(trayX(i), trayY(), l.colour, false);
+    if (l.placed) return;
+    const x = trayX(i), y = trayY();
+    ball(x, y, 19, 'rgba(43,19,34,.2)');
+    if (drag?.lamp === l && drag.moved) return;
+    if (!l.fly) return bulb(x, y, l.colour, false);
+    const t = Math.min(1, (performance.now() - l.fly.t) / FLIGHT), e = 1 - (1 - t) ** 3;
+    if (t === 1) l.fly = null;
+    bulb((l.fly?.x ?? x) * (1 - e) + x * e, (l.fly?.y ?? y) * (1 - e) + y * e, l.colour, false);
   });
+  for (const l of lamps) if (l.placed) bulb(toPx(l.x), toPx(l.y), l.colour, true, drag?.lamp === l);
+  if (drag?.moved && !drag.lamp.placed) bulb(drag.x, drag.y, drag.lamp.colour, false, true);
 }
-function animate() {
+
+const WAVE = 1100, FLIGHT = 380;
+let lastLamp = null, queued = false, frameAt = 0;
+function frame(now) {
+  queued = false;
+  const dt = Math.min(50, now - frameAt); frameAt = now;
+  for (const l of lamps) if (l.placed && l.power < 1) l.power = Math.min(1, l.power + dt / 220);
   draw();
-  if (won && !calm && performance.now() - wonAt < 750) requestAnimationFrame(animate);
+  // keep going only while something moves, to spare the battery
+  if (lamps.some((l) => l.fly || (l.placed && l.power < 1)) || (won && !calm && performance.now() - wonAt < WAVE + 60)) redraw();
 }
-let queued = false;
-const redraw = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } };
+function redraw() { if (!queued) { queued = true; requestAnimationFrame(frame); } }
 
 function fit() {
-  const width = Math.min(innerWidth, 560), chrome = 230 + TRAY;
-  size = Math.max(200, Math.floor(Math.min(width - 2 * pad, innerHeight - chrome)));
+  const width = Math.min(innerWidth, 560), chrome = 262 + TRAY;
+  size = Math.max(200, Math.floor(Math.min(width - 2 * SIDE, innerHeight - chrome)));
   dpr = Math.min(3, devicePixelRatio || 1);
-  const w = size + 2 * pad, h = size + 2 * pad + TRAY;
+  const w = size + 2 * pad, h = pad + size + TRAY + SIDE;
   canvas.width = w * dpr; canvas.height = h * dpr;
   canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
-  if (level) draw();
+  if (level) { prepare(); draw(); }
 }
 
 // ---- dragging ----
 const at = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 canvas.addEventListener('pointerdown', (e) => {
+  wake();
   if (won || drag) return;
   const [px, py] = at(e);
   let best = null, near = 44;
@@ -287,6 +392,8 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!best) return;
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   drag = { lamp: best, pointer: e.pointerId, sx: px, sy: py, moved: false, lift: e.pointerType === 'mouse' ? 0 : FINGER };
+  best.fly = null; lastLamp = best;
+  play.press(); buzz(8);
   if (!started) started = Date.now();
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -299,13 +406,17 @@ canvas.addEventListener('pointermove', (e) => {
   // ease the lamp out from under the finger instead of jumping
   drag.x = px; drag.y = py - drag.lift * Math.min(1, drag.reach / 40);
   const ux = ((drag.x - pad) / size) * G.ROOM, uy = ((drag.y - pad) / size) * G.ROOM;
-  if (drag.y > pad + size + 24) drag.lamp.placed = false;
+  if (drag.y > pad + size + 24) {
+    if (drag.lamp.placed) play.off();
+    drag.lamp.placed = false; drag.lamp.snap = null;
+  }
   else putLamp(drag.lamp, ux, uy);
   redraw();
 });
 const drop = (e) => {
   if (!drag || e.pointerId !== drag.pointer) return;
   const moved = drag.moved;
+  if (moved && !drag.lamp.placed && !calm) drag.lamp.fly = { x: drag.x, y: drag.y, t: performance.now() };
   if (moved && hintSpot && drag.lamp.placed && Math.hypot(drag.lamp.x - hintSpot[0], drag.lamp.y - hintSpot[1]) < 1) hintSpot = null;
   drag = null;
   if (moved) settle();
@@ -328,6 +439,7 @@ function onTap(el, act) {
     const r = el.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
     tappedAt = performance.now();
+    wake(); play.press();
     act();
   });
   el.addEventListener('click', () => { if (performance.now() - tappedAt > 500) act(); }); // keyboard
@@ -335,7 +447,7 @@ function onTap(el, act) {
 // keeps the browser from treating a drag as the start of its own gesture
 canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 
-onTap($('reset'), () => { for (const l of lamps) l.placed = false; hintSpot = missed = null; say(intro()); draw(); });
+onTap($('reset'), () => { if (lamps.some((l) => l.placed)) play.off(); sendHome(); hintSpot = missed = null; say(intro()); redraw(); });
 onTap($('hint'), () => {
   const open = level.solution.map(([x, y], i) => [x, y, level.lamps[i]])
     .filter(([x, y, c]) => !lamps.some((l) => l.placed && l.colour === c && Math.hypot(l.x - x, l.y - y) < 1));
@@ -352,27 +464,38 @@ onTap($('openLevels'), showLevels);
 onTap($('closeLevels'), () => { $('levels').hidden = true; });
 onTap($('daily'), () => load('daily'));
 
+const showSound = () => { $('sound').classList.toggle('muted', !!memory.muted); $('sound').setAttribute('aria-label', memory.muted ? 'Sound is off' : 'Sound is on'); };
+onTap($('sound'), () => {
+  memory.muted = !memory.muted; save(); setMuted(memory.muted); showSound();
+  wake(); play.light(1);
+});
+
 function showLevels() {
-  const now = today(), done = memory['d' + now];
-  $('daily').textContent = "Today's room" + (done ? (done === true ? ', solved' : ', lit in ' + clockText(done)) : '');
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+  const preview = (l, solved, px) => { const c = thumb(l, solved, px); c.className = 'thumb'; return c; };
+  const solvedIn = (from, n) => Array.from({ length: n }, (_, k) => memory['r' + (from + k)]).filter(Boolean).length;
+  day = today();
+  const done = memory['d' + day], words = el('div');
+  words.append(el('b', "Today's room"), el('span', done ? (done === true ? 'Solved with a hint' : 'Lit in ' + clockText(done)) : 'A new one every day'));
+  $('daily').replaceChildren(preview(dailyLevel(), done, 84), words);
+  $('total').textContent = `${solvedIn(0, LEVELS.length)} of ${LEVELS.length} rooms lit`;
+  let here = null;
   $('grid').replaceChildren(...CHAPTERS.flatMap((chapter, c) => {
-    const h = document.createElement('h2');
-    h.textContent = chapter.name;
-    return [h, ...LEVELS.slice(STARTS[c], STARTS[c] + chapter.size).map((_, k) => {
-      const i = STARTS[c] + k, b = document.createElement('button'), best = memory['r' + i];
-      b.textContent = i + 1;
-      if (best) {
-        b.className = 'done';
-        const t = document.createElement('small');
-        t.textContent = best === true ? 'hint' : clockText(best);
-        b.append(t);
-      }
+    const h = el('h2', chapter.name);
+    h.append(el('span', `${solvedIn(STARTS[c], chapter.size)}/${chapter.size}`));
+    return [h, ...LEVELS.slice(STARTS[c], STARTS[c] + chapter.size).map((l, k) => {
+      const i = STARTS[c] + k, b = el('button'), best = memory['r' + i];
+      b.append(preview(l, best, 90), el('span', i + 1));
+      if (best) { b.className = 'done'; b.append(el('span', best === true ? 'hint' : clockText(best))); }
+      if (i === id) { b.classList.add('here'); here = b; }
       b.setAttribute('aria-label', `Room ${i + 1}${best ? ', solved' : ''}`);
-      b.onclick = () => { if (performance.now() - tappedAt > 500) load(i); };
+      b.onclick = () => { if (performance.now() - tappedAt > 500) { wake(); play.press(); load(i); } };
       return b;
     })];
   }));
+  showSound();
   $('levels').hidden = false;
+  here?.scrollIntoView({ block: 'center' });
 }
 
 addEventListener('resize', fit);
