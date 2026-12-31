@@ -1,7 +1,7 @@
-import * as G from './geometry.js?v=3';
-import { LEVELS, DAILIES, CHAPTERS } from './levels.js?v=3';
-import { play, wake, buzz, setMuted } from './sound.js?v=3';
-import { thumb } from './thumbs.js?v=3';
+import * as G from './geometry.js?v=4';
+import { LEVELS, DAILIES, CHAPTERS } from './levels.js?v=4';
+import { play, wake, buzz, setMuted } from './sound.js?v=4';
+import { thumb } from './thumbs.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('room'), ctx = canvas.getContext('2d');
@@ -69,7 +69,7 @@ function restart() {
 const STARTS = CHAPTERS.map((_, i) => CHAPTERS.slice(0, i).reduce((a, c) => a + c.size, 0));
 const LESSONS = [
   'Drag the lamps into the room. Light every part of the floor.',
-  'Keep the cat in the dark. The striped rug needs no light.',
+  'Keep the cat in the dark. Rugs can be light or dark, it makes no difference.',
   'Each colored circle needs light from a lamp of its own color.',
   'Light bounces once off a mirror.',
   'Cats, colors and mirrors together.',
@@ -78,6 +78,8 @@ function intro() {
   const c = STARTS.indexOf(id);
   if (c >= 0) return LESSONS[c];
   if (id === 1) return 'Lamps can also sit on walls and corners.';
+  if (level.rugs.some(([x, y, w, h]) => !level.cats.some(([a, b]) => a > x && a < x + w && b > y && b < y + h)))
+    return 'A rug without a cat can be light or dark.';
   if (level.patches.some((p) => p[3].length > 1)) return 'A two-color circle needs both colors at once.';
   return '';
 }
@@ -187,15 +189,18 @@ function bulb(x, y, colour, lit, held) { // a glass globe in a brass ring
 function lightFrom(l, fill) { ctx.fillStyle = fill; for (const p of l.polys) { path(p); ctx.fill(); } }
 function disc([x, y, r]) { ctx.beginPath(); ctx.arc(toPx(x), toPx(y), (r / G.ROOM) * size, 0, 7); }
 
-function drawRug([x, y, w, h]) {
-  const k = size / G.ROOM;
+function drawRug([x, y, w, h]) { // see-through, so it shows whether light falls on it
+  const k = size / G.ROOM, X = toPx(x), Y = toPx(y), W = w * k, H = h * k;
   ctx.save();
-  ctx.beginPath(); ctx.rect(toPx(x), toPx(y), w * k, h * k); ctx.clip();
-  ctx.fillStyle = 'rgba(126,52,74,.62)'; ctx.fillRect(toPx(x), toPx(y), w * k, h * k);
-  ctx.strokeStyle = 'rgba(232,150,140,.38)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.rect(X, Y, W, H); ctx.clip();
+  ctx.fillStyle = 'rgba(140,98,108,.6)'; ctx.fillRect(X, Y, W, H);
+  ctx.strokeStyle = 'rgba(60,30,45,.13)'; ctx.lineWidth = 1; // weave
   ctx.beginPath();
-  for (let d = 0; d < (w + h) * k; d += 11) { ctx.moveTo(toPx(x) + d, toPx(y)); ctx.lineTo(toPx(x) + d - h * k, toPx(y) + h * k); }
+  for (let d = 3; d < H; d += 3.5) { ctx.moveTo(X, Y + d); ctx.lineTo(X + W, Y + d); }
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(244,218,200,.5)'; ctx.lineWidth = 1.6; // woven border
+  ctx.strokeRect(X + 4.5, Y + 4.5, W - 9, H - 9);
+  if (W > 44 && H > 44) { ctx.lineWidth = 1; ctx.strokeRect(X + 8.5, Y + 8.5, W - 17, H - 17); }
   ctx.restore();
 }
 function drawCat([x, y, r], awake) {

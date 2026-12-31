@@ -1,4 +1,4 @@
-:root { --clay: #d9805f; --ink: #2b1322; --glow: #ffe9b8; --ease: cubic-bezier(.2, .8, .2, 1); }
+:root { --clay: #cf9d88; --ink: #2b1322; --glow: #ffe9b8; --ease: cubic-bezier(.2, .8, .2, 1); }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
@@ -9,8 +9,8 @@ body {
 }
 /* the wall: lit softly from above, and warmer once the room is solved */
 body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1; }
-body::before { background: radial-gradient(130% 75% at 50% 0, #e59a76, #d9805f 55%, #c66d50); }
-body::after { background: radial-gradient(120% 70% at 50% 38%, #ffd79a, #f0a274 55%, #da7d5b); opacity: 0; transition: opacity 1s ease; }
+body::before { background: radial-gradient(130% 75% at 50% 0, #ddb29f, #cf9d88 55%, #ba8672); }
+body::after { background: radial-gradient(120% 70% at 50% 38%, #f8dfb9, #e6bf9f 55%, #cfa088); opacity: 0; transition: opacity 1s ease; }
 body.lit::after { opacity: 1; }
 
 #play, #levels {
@@ -47,7 +47,7 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .round { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgb(43 19 34 / .11); }
 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-#levels { overflow-y: auto; scrollbar-width: none; z-index: 2; max-width: none; background: linear-gradient(#e2906d, #d9805f 40%); animation: sheet .4s var(--ease); }
+#levels { overflow-y: auto; scrollbar-width: none; z-index: 2; max-width: none; background: linear-gradient(#dab09d, #cf9d88 40%); animation: sheet .4s var(--ease); }
 #levels::-webkit-scrollbar { display: none; }
 #levels > * { max-width: 528px; margin-inline: auto; }
 @keyframes sheet { from { opacity: 0; transform: translateY(26px); } }

@@ -2,7 +2,7 @@
 
 A light puzzle for your phone. Drag the lamps into the room so that no part of the floor stays dark. Blocks cast shadows, and lamps can sit on walls and corners.
 
-- **Sleeping cats** must stay in the dark. The striped rug around them needs no light.
+- **Sleeping cats** must stay in the dark. Rugs can be light or dark.
 - **Colored circles** need light from a lamp of the same color, or of both colors if the ring has two.
 - **Mirrors** bounce light once.
 
